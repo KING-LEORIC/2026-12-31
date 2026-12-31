@@ -8,45 +8,57 @@ from typing import TypedDict
 class State(TypedDict):
     """요청 원문과 검증·정제·최종 응답 결과를 분리 보관하는 상태 스키마"""
 
+    # TODO 20261231-A-01-01 · 검증 가능한 State 설계
+    # BEGIN 20261231-A-01-01
     task: str
     query: str
     clean: str
     error: str
     answer: str
+    # END 20261231-A-01-01
 
 
 def validate(task: object, query: object) -> str:
     """업무 허용 목록과 요청 문장 유효성을 순차 검사해 오류 코드 반환"""
+    # TODO 20261231-A-01-02 · 업무 허용 목록 검사
     # 비문자열(리스트 등) 유입 시 in 연산 TypeError 방지를 위해 isinstance 선검사 수행
+    # BEGIN 20261231-A-01-02
     if not isinstance(task, str) or task not in {"report", "power"}:
         return "unsupported_task"
+    # END 20261231-A-01-02
 
+    # TODO 20261231-A-01-03 · 문자열 자료형과 빈 요청 검사
     # None 등 strip() 호출 불가 객체의 AttributeError 방지를 위한 타입 가드
+    # 공백만 존재하는 무의미한 요청 차단을 위해 트림 후 빈 값 판별
+    # BEGIN 20261231-A-01-03
     if not isinstance(query, str):
         return "invalid_type"
-
-    # 공백만 존재하는 무의미한 요청 차단을 위해 트림 후 빈 값 판별
     if not query.strip():
         return "empty_query"
-
     return ""
+    # END 20261231-A-01-03
 
 
 def normalize(state: State) -> dict:
     """상태 검증 결과에 따라 오류 코드와 정제 문장만 새 딕셔너리로 반환"""
-    error = validate(state["task"], state["query"])
+    # TODO 20261231-A-01-04 · 검증 결과에 따라 정제 값 갱신
     # 검증 실패 시 잘못된 원문이 후속 처리로 전파되지 않도록 clean 초기화
+    # BEGIN 20261231-A-01-04
+    error = validate(state["task"], state["query"])
     clean = "" if error else state["query"].strip()
     return {"error": error, "clean": clean}
+    # END 20261231-A-01-04
 
 
 def answer(state: State) -> dict:
     """검증 오류 유무에 따라 실패 안내 또는 업무 접수 응답 생성"""
+    # TODO 20261231-A-01-05 · 결과에 맞는 응답 구성
     # 오류 코드 존재 시 정상 접수 포맷 대신 오류 사유를 명시적으로 반환
+    # BEGIN 20261231-A-01-05
     if state["error"]:
         return {"answer": "입력 오류: " + state["error"]}
-
     return {"answer": f"[{state['task']}] 접수: {state['clean']}"}
+    # END 20261231-A-01-05
 
 
 def run(task: str, query: str, expected_error: str) -> None:
@@ -61,11 +73,14 @@ def run(task: str, query: str, expected_error: str) -> None:
     # 갱신 단계에서 원본 딕셔너리 변이 여부를 검출하기 위한 스냅샷 확보
     before = original.copy()
 
+    # TODO 20261231-A-01-06 · 부분 갱신 적용과 원문 보존
     # 원본 훼손 방지를 위해 딕셔너리 언패킹으로 단계별 새 상태 객체 생성
+    # BEGIN 20261231-A-01-06
     update = normalize(original)
     prepared = {**original, **update}
     reply = answer(prepared)
     final = {**prepared, **reply}
+    # END 20261231-A-01-06
 
     print("입력", before, "→ 갱신", update, reply, "→ 최종", final)
     expected_clean = "" if expected_error else query.strip()
